@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+        background: rgba(10, 10, 15, 0.85) !important;
+        backdrop-filter: blur(12px) !important;
+        -webkit-backdrop-filter: blur(12px) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.3) !important;
+      }
+      .leaflet-popup-close-button {
+        color: #9ca3af !important;
+      }
+      .leaflet-popup-close-button:hover {
+        color: #fff !important;
+      }
+      .leaflet-bar a {
+        background-color: rgba(10, 10, 15, 0.85) !important;
+        color: #e2e8f0 !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+      }
+      .leaflet-bar a:hover {
+        background-color: rgba(30, 30, 40, 0.9) !important;
+      }
+      @keyframes markerFadeIn {
+        0% { opacity: 0; transform: scale(0.5); }
+        100% { opacity: 1; transform: scale(1); }
+      }
+      .marker-fade-in {
+        animation: markerFadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        transform-origin: center;
+      }
+    </style>
+    <title>Live Crowd Intelligence</title>
+  </head>
+  <body class="m-0 p-0 overflow-hidden font-sans bg-[#050507]">
+    
+    <nav class="fixed top-0 w-full bg-black/40 backdrop-blur-md border-b border-white/10 px-6 py-3 flex justify-between items-center z-[400]">
+      <div class="flex flex-col">
+        <h1 class="text-white font-bold text-lg tracking-tight">Live Crowd Intelligence</h1>
+        <span class="text-gray-400 text-xs mt-0.5">Real-time incident mapping</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="relative flex h-2 w-2">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+        </span>
+        <span class="text-green-400 font-medium text-xs tracking-wider uppercase">Live</span>
+      </div>
+    </nav>
+
+    <div class="fixed bottom-6 left-6 max-w-xs bg-black/50 backdrop-blur-lg rounded-xl shadow-2xl border border-white/10 p-4 z-[400] transition-opacity duration-300">
+      <h2 class="font-semibold text-white text-base mb-1">Interactive Map</h2>
+      <p class="text-sm text-gray-300 mb-4 leading-relaxed">Click anywhere on the map to report an issue or drop a pin.</p>
+      <div class="flex items-center justify-between text-sm bg-black/40 px-3 py-2 rounded-lg border border-white/5">
+        <span class="text-gray-400 text-xs uppercase tracking-widest font-medium">Total Reports</span>
+        <span id="report-count" class="font-bold text-cyan-400 text-base drop-shadow-sm">0</span>
+      </div>
+    </div>
+
+    <!-- Modal Form -->
+    <div id="report-modal" class="hidden fixed inset-0 z-[400] flex items-center justify-center bg-black/50 backdrop-blur-sm px-4">
+      <div class="bg-black/70 backdrop-blur rounded-xl border border-white/10 shadow-xl p-5 w-full max-w-sm">
+        <h2 class="text-white font-bold text-lg mb-4">Create New Report</h2>
+        
+        <div class="mb-4">
+          <label class="block text-gray-300 text-sm font-medium mb-1">Issue Title</label>
+          <input id="report-title" type="text" placeholder="Describe the issue" class="w-full bg-black/40 border border-white/10 text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-400">
+        </div>
+
+        <div class="mb-6">
+          <label class="block text-gray-300 text-sm font-medium mb-1">Category</label>
+          <select id="report-category" class="w-full bg-black/40 border border-white/10 text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-400">
+            <option value="crowd" class="text-black">Crowd</option>
+            <option value="accident" class="text-black">Accident</option>
+            <option value="traffic" class="text-black">Traffic</option>
+            <option value="police" class="text-black">Police</option>
+            <option value="other" class="text-black">Other</option>
+          </select>
+        </div>
+
+        <div class="flex gap-3 justify-end">
+          <button id="btn-cancel" class="bg-gray-700 text-white font-medium py-1.5 px-4 rounded-lg hover:bg-gray-600 transition-colors text-sm">Cancel</button>
+          <button id="btn-submit" class="bg-gradient-to-r from-cyan-400 to-purple-500 text-white font-medium py-1.5 px-4 rounded-lg hover:scale-105 active:scale-95 transition-all duration-200 text-sm shadow-md">Submit</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="username-modal" class="hidden fixed inset-0 z-[400] flex items-center justify-center bg-black/50 backdrop-blur-sm px-4">
+      <div class="bg-black/70 backdrop-blur rounded-xl border border-white/10 shadow-xl p-5 w-full max-w-sm">
+        <h2 class="text-white font-bold text-lg mb-4 text-center">Enter your name</h2>
+        <div class="mb-5">
+          <input id="username-input" type="text" placeholder="Your name" class="w-full bg-black/40 border border-white/10 text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-400 text-center">
+        </div>
+        <div class="flex justify-center">
+          <button id="btn-save-username" class="bg-gradient-to-r from-cyan-400 to-purple-500 text-white font-medium py-1.5 px-6 rounded-lg hover:scale-105 active:scale-95 transition-all duration-200 text-sm shadow-md">Continue</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="map" class="h-screen w-full relative z-0"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
